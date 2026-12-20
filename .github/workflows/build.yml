@@ -12,7 +12,7 @@ jobs:
       - name: Baixar arquivos
         uses: actions/checkout@v5
 
-      - name: Configurar Java
+      - name: Configurar Java 17
         uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -30,9 +30,9 @@ jobs:
 
       - name: Extrair projeto
         run: |
-          unzip SentinelaSonora-YAMNet-Android.zip -d projeto
+          unzip -o SentinelaSonora-YAMNet-Android.zip -d projeto
 
-      - name: Corrigir dependências
+      - name: Configurar projeto
         run: |
           cat > projeto/app/build.gradle <<'EOF'
           plugins {
@@ -50,6 +50,15 @@ jobs:
                   targetSdk 35
                   versionCode 1
                   versionName '0.1.0'
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = '17'
               }
           }
 
