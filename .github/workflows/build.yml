@@ -20,12 +20,12 @@ jobs:
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
 
       - name: Preparar Android SDK
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Extrair projeto
         run: |
@@ -38,7 +38,8 @@ jobs:
           test -f projeto/app/build.gradle
           grep -q "com.github.rizukirr.audx-android:audx" projeto/app/build.gradle
           grep -q "io.github.kaleyravideo:android-deepfilternet" projeto/app/build.gradle
-          echo "Dependências dos motores encontradas."
+          grep -q "version '8.10.1'" projeto/build.gradle
+          grep -q "compileSdk 36" projeto/app/build.gradle
 
       - name: Compilar APK
         run: |
