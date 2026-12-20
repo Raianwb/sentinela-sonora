@@ -1,3 +1,4 @@
+
 name: Build Sentinela Sonora APK
 
 on:
@@ -24,13 +25,42 @@ jobs:
 
       - name: Preparar Android SDK
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Extrair e compilar
+      - name: Extrair projeto
         run: |
           unzip SentinelaSonora-YAMNet-Android.zip -d projeto
+
+      - name: Corrigir dependências
+        run: |
+          cat > projeto/app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+              id 'org.jetbrains.kotlin.android'
+          }
+
+          android {
+              namespace 'br.com.sentinela.sonora'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'br.com.sentinela.sonora'
+                  minSdk 26
+                  targetSdk 35
+                  versionCode 1
+                  versionName '0.1.0'
+              }
+          }
+
+          dependencies {
+              implementation 'org.tensorflow:tensorflow-lite:2.17.0'
+              implementation 'androidx.core:core-ktx:1.15.0'
+          }
+          EOF
+
+      - name: Compilar APK
+        run: |
           cd projeto
           gradle assembleDebug
 
