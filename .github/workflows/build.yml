@@ -29,7 +29,7 @@ jobs:
 
       - name: Extrair projeto
         run: |
-          unzip -o SentinelaSonora-YAMNet-Android.zip -d projeto
+          unzip -o SentinelaSonora-Android-v1.2.1-Experimental-GitHub-Handoff.zip -d projeto
 
       - name: Verificar configuração
         run: |
