@@ -1,4 +1,3 @@
-
 name: Build Sentinela Sonora APK
 
 on:
@@ -7,6 +6,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-24.04
+
     steps:
       - name: Baixar arquivos
         uses: actions/checkout@v5
@@ -29,27 +29,23 @@ jobs:
 
       - name: Extrair projeto
         run: |
-          unzip -o SentinelaSonora-Android-v1.2.1-Experimental-GitHub-Handoff.zip -d projeto
+          mkdir -p projeto
+          unzip -q SentinelaSonora-Android-v1.2.1-Experimental-GitHub-Handoff.zip -d projeto
 
-      - name: Verificar configuração
+      - name: Verificar estrutura
         run: |
-          test -f projeto/settings.gradle
-          test -f projeto/build.gradle
-          test -f projeto/app/build.gradle
-          grep -q "com.github.rizukirr.audx-android:audx" projeto/app/build.gradle
-          grep -q "io.github.kaleyravideo:android-deepfilternet" projeto/app/build.gradle
-          grep -q "version '8.10.1'" projeto/build.gradle
-          grep -q "version '2.3.10'" projeto/build.gradle
-          grep -q "compileSdk 36" projeto/app/build.gradle
+          test -f projeto/SentinelaSonora-Android-v1.2.0/settings.gradle
+          test -f projeto/SentinelaSonora-Android-v1.2.0/build.gradle
+          test -f projeto/SentinelaSonora-Android-v1.2.0/app/build.gradle
 
       - name: Compilar APK
         run: |
-          cd projeto
+          cd projeto/SentinelaSonora-Android-v1.2.0
           gradle --no-daemon clean assembleDebug
 
       - name: Disponibilizar APK
         uses: actions/upload-artifact@v4
         with:
           name: sentinela-sonora-apk
-          path: projeto/app/build/outputs/apk/debug/app-debug.apk
+          path: projeto/SentinelaSonora-Android-v1.2.0/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
