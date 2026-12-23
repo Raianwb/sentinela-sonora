@@ -1,0 +1,121 @@
+name: Build Sentinela Sonora APK with native DFN3
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout Sentinela Sonora
+        uses: actions/checkout@v4
+
+      - name: Configure Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configure Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Configure Android SDK and NDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android packages
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
+
+      - name: Install Rust Android toolchain
+        run: |
+          rustup update stable
+          rustup target add aarch64-linux-android
+          cargo install cargo-ndk --locked
+
+      - name: Extract application source
+        run: |
+          mkdir -p projeto
+          unzip -q SentinelaSonora-Android-v1.2.1-Experimental-GitHub-Handoff.zip -d projeto
+          test -f projeto/SentinelaSonora-Android-v1.2.0/settings.gradle
+          echo "APP_DIR=$GITHUB_WORKSPACE/projeto/SentinelaSonora-Android-v1.2.0" >> "$GITHUB_ENV"
+
+      - name: Fetch pinned upstream DeepFilterNet source and model
+        env:
+          DFN_COMMIT: d375b2d8309e0935d165700c91da9de862a99c31
+          MODEL_SHA256: c94d91f70911001c946e0fabb4aa9adc37045f45a03b56008cb0c8244cb63616
+        run: |
+          git clone https://github.com/Rikorose/DeepFilterNet.git dfn-upstream
+          cd dfn-upstream
+          git checkout "$DFN_COMMIT"
+          cd ..
+          mkdir -p dfn-upstream/models
+          curl -fL --retry 3 \
+            "https://raw.githubusercontent.com/Rikorose/DeepFilterNet/$DFN_COMMIT/models/DeepFilterNet3_onnx.tar.gz" \
+            -o dfn-upstream/models/DeepFilterNet3_onnx.tar.gz
+          echo "$MODEL_SHA256  dfn-upstream/models/DeepFilterNet3_onnx.tar.gz" | sha256sum -c -
+          tar -tzf dfn-upstream/models/DeepFilterNet3_onnx.tar.gz | grep -E 'enc.onnx|erb_dec.onnx|df_dec.onnx|config.ini'
+          mkdir -p "$APP_DIR/app/src/main/assets/models"
+          cp dfn-upstream/models/DeepFilterNet3_onnx.tar.gz \
+            "$APP_DIR/app/src/main/assets/models/DeepFilterNet3_onnx.tar.gz"
+
+      - name: Build libDF for Android arm64-v8a
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/27.2.12479018}"
+          export NDK_HOME="$ANDROID_NDK_HOME"
+          cd dfn-upstream
+          cargo ndk -t arm64-v8a -p 26 \
+            build --manifest-path libDF/Cargo.toml \
+            --release --no-default-features --features capi
+          mkdir -p "$APP_DIR/app/src/main/jniLibs/arm64-v8a"
+          cp target/aarch64-linux-android/release/libdf.so \
+            "$APP_DIR/app/src/main/jniLibs/arm64-v8a/libdf.so"
+          file "$APP_DIR/app/src/main/jniLibs/arm64-v8a/libdf.so"
+
+      - name: Build Sentinela JNI bridge
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/27.2.12479018}"
+          TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          "$TOOLCHAIN/aarch64-linux-android26-clang++" \
+            -std=c++17 -O2 -fPIC -shared \
+            "$APP_DIR/app/src/main/cpp/sentinela_dfn3_jni.cpp" \
+            -ldl -llog \
+            -o "$APP_DIR/app/src/main/jniLibs/arm64-v8a/libsentinela_dfn3.so"
+          file "$APP_DIR/app/src/main/jniLibs/arm64-v8a/libsentinela_dfn3.so"
+
+      - name: Verify native libraries and model package
+        run: |
+          test -s "$APP_DIR/app/src/main/jniLibs/arm64-v8a/libdf.so"
+          test -s "$APP_DIR/app/src/main/jniLibs/arm64-v8a/libsentinela_dfn3.so"
+          test -s "$APP_DIR/app/src/main/assets/models/DeepFilterNet3_onnx.tar.gz"
+          unzip -l "$APP_DIR/app/src/main/assets/models/DeepFilterNet3_onnx.tar.gz" >/dev/null || tar -tzf "$APP_DIR/app/src/main/assets/models/DeepFilterNet3_onnx.tar.gz" >/dev/null
+
+      - name: Build APK
+        run: |
+          cd "$APP_DIR"
+          gradle --no-daemon clean assembleDebug
+
+      - name: Verify APK contains DFN3 components
+        run: |
+          APK="$APP_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep 'lib/arm64-v8a/libdf.so'
+          unzip -l "$APK" | grep 'lib/arm64-v8a/libsentinela_dfn3.so'
+          unzip -l "$APK" | grep 'assets/models/DeepFilterNet3_onnx.tar.gz'
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sentinela-sonora-2.4.5-arm64-dfn3
+          path: projeto/SentinelaSonora-Android-v1.2.0/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
