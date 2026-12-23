@@ -69,9 +69,10 @@ jobs:
           ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
         run: |
           export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/27.2.12479018}"
+          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
           export NDK_HOME="$ANDROID_NDK_HOME"
           cd dfn-upstream
-          cargo ndk -t arm64-v8a -p 26 \
+          cargo ndk -t arm64-v8a --platform 26 \
             build --manifest-path libDF/Cargo.toml \
             --release --no-default-features --features capi
           mkdir -p "$APP_DIR/app/src/main/jniLibs/arm64-v8a"
@@ -84,6 +85,7 @@ jobs:
           ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
         run: |
           export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/27.2.12479018}"
+          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
           TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
           "$TOOLCHAIN/aarch64-linux-android26-clang++" \
             -std=c++17 -O2 -fPIC -shared \
