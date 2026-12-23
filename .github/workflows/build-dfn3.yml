@@ -25,13 +25,13 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Configure Android SDK and NDK
-        uses: android-actions/setup-android@v3
       - name: Install Android packages
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
-
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
       - name: Install Rust Android toolchain
         run: |
           rustup update stable
